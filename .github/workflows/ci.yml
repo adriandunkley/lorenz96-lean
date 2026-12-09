@@ -16,7 +16,10 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install numpy scipy sympy matplotlib
+      - name: Check the archived inputs and paper values
+        run: |
+          python bootloops/verify_freeze.py
+          python paper/make_numbers.py --check
       - run: python validation/symbolic_check.py
       - run: python validation/numerical_check.py
       - run: python validation/recount.py
-      - run: python paper/make_numbers.py --check
