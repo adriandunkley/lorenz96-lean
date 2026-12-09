@@ -57,7 +57,7 @@ Toolchain: Lean 4.37.0-rc2, Mathlib `v4.37.0-rc2` (see `lean-toolchain`, `lake-m
     python paper/make_numbers.py --check    # the paper's numbers match results.json
     python bootloops/verify_freeze.py       # frozen files unchanged
 
-The paper is at version 5. `bootloops/AMENDMENTS.md` records what changed after the runs.
+The paper is at version 6. `bootloops/AMENDMENTS.md` records what changed after the runs.
 
 The claims, tolerances and controls were written and hashed before the confirmatory runs:
 `bootloops/REGISTER.md`, `bootloops/FREEZE.json`. Outcome: `bootloops/RESULTS.md`.

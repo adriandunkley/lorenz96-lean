@@ -60,3 +60,11 @@ None. The register was not changed after the freeze, and no registered claim fai
 * Restored the AI assistance statement and recorded the role of the version 5 review.
 * Updated the post-freeze emulator helper to support small rings. The Lean sources, frozen
   protocol, and registered validation files and results are unchanged.
+
+## Paper version 6 (2026-12-09)
+
+* Identified exactly which multiples of five have positive threshold \(2/\sqrt{5}\) and
+  checked the classification numerically through 2,000 sites.
+* Derived an explicit finite-time bound on the lower deficit in the emulator section.
+  The ring-specific inequality gives a \(1/T\) bound away from the threshold and a
+  \(1/\sqrt{T}\) bound at it.

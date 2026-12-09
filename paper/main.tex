@@ -31,7 +31,7 @@ and their formalization in Lean~4}
 \author{Adrian Dunkley\thanks{Climate Studies Group Mona, Department of Physics,
 The University of the West Indies, Mona, Kingston 7, Jamaica.
 Email: \texttt{adrian.dunkley@mymona.uwi.edu}. ORCID: 0009-0007-6108-8068.}}
-\date{9 December 2026 (version 5)}
+\date{9 December 2026 (version 6)}
 
 \begin{document}
 \maketitle
@@ -244,9 +244,15 @@ $\Fp(N)\to\tfrac89$.
 
 For $N=40$ the maximum is at $m=8$, where $\theta=72^\circ$ and
 $\cos72^\circ-\cos144^\circ=\sqrt5/2$, so $\Fp(40)=2/\sqrt5=0.8944$. This is the value $0.894$
-computed by Lorenz and Emanuel \cite{LE98}. Other multiples of five also admit the
-$72^\circ$ mode, but a different mode can give a larger eigenvalue. For example, at $N=100$
-the symbol at $m=21$ is approximately $1.1250$, above $\sqrt5/2$.
+computed by Lorenz and Emanuel \cite{LE98}. The same value holds for multiples of five up
+to $N=50$. To see where it changes, restrict to $0\le\theta\le\pi$ by symmetry. The
+inequality $\cos\theta-\cos2\theta>\sqrt5/2$ holds exactly for
+$72^\circ<\theta<\arccos((3-\sqrt5)/4)\approx78.99^\circ$. If five divides $N$, the next
+ring wavenumber above $72^\circ$ is $72^\circ+360^\circ/N$. At $N=50$ it is $79.2^\circ$,
+above the upper endpoint. At $N=55$ it is about $78.55^\circ$, inside the interval, and
+it remains inside for all larger multiples of five. Thus $\Fp(55)\approx0.8931$ and no
+larger multiple of five has threshold $2/\sqrt5$. A numerical sweep through $N=2000$
+agreed with this classification.
 
 \section{Global stability of the uniform state}\label{sec:stab}
 
@@ -578,12 +584,25 @@ the model for every $T$.
 $[F,\max(F,\Fm(N))]$ for $F\le0$.
 \end{enumerate}
 
-The first three diagnostics follow from identities and inequalities for continuous-time
-trajectories. When applied to samples, a discrepancy must be assessed against the error in
-the numerical integration and quadrature. A discrepancy beyond those errors indicates that
-the trajectory fails a necessary condition of \eqref{eq:l96}. The limiting interval gives
-context for the observed mean. As the runs in N7 illustrate, a finite-time mean may lie
-outside that interval. For $-\tfrac12<F<\tfrac89$, Theorem~\ref{thm:stab} also bounds the
+The first two diagnostics check the model's budgets. The third gives three inequalities
+that hold for every $T>0$ along an exact trajectory. A residual or margin that fails its
+test beyond the numerical integration and quadrature error indicates that the sampled
+trajectory is inconsistent with \eqref{eq:l96}. The fourth diagnostic uses an interval
+for limit points as $T\to\infty$. A model trajectory can lie outside it at finite $T$.
+
+For $F\ge0$ and a finite positive threshold $c=\Fp(N)=1/\lp(N)$, define the lower deficit
+$\delta_T=\max(0,\min(F,c)-m_T)$. When $\delta_T>0$, the exact-ring form of \eqref{eq:U} gives
+\[
+\lp(N)\,\delta_T\bigl(|F-c|+\delta_T\bigr)
+\le \frac{N+\bigl(1+\tfrac12\lp(N)\bigr)R}{NT}.
+\]
+Its left side is $(F-m_T)(1-\lp(N)m_T)$, and the right side bounds the normalized endpoint
+term. For fixed $F\ne c$ the deficit is $O(1/T)$, with a constant that can grow as $F$
+approaches $c$. At $F=c$ the inequality gives $\delta_T=O(T^{-1/2})$. In
+Section~\ref{sec:num} the model itself was about $0.007$ below the threshold at $T=400$.
+The fourth diagnostic therefore points to an emulator error when the deficit stays bounded
+away from zero as $T$ grows. At a fixed $T$, compare the deficit with the finite-time allowance and account
+for numerical error. For $-\tfrac12<F<\tfrac89$, Theorem~\ref{thm:stab} also bounds the
 distance from the uniform state by its initial value times $e^{-\mu t}$.
 
 In the chaotic run included with the script ($N=40$, $F=8$, $T=200$), the model gives an
@@ -619,7 +638,7 @@ converges to zero there as well. This argument gives no decay rate.
 Claude (Anthropic) searched the literature and proposed the problem, which the author
 selected. In author-directed sessions, Claude generated draft derivations, proofs, Lean
 code, numerical validation scripts and manuscript text. ChatGPT assisted with the review,
-technical corrections and copy-editing of this version.
+technical corrections and copy-editing of versions 5 and 6.
 
 \section*{Code and data}
 
