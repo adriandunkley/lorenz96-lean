@@ -1,0 +1,17 @@
+{
+ "frozen_utc": "2026-12-09T06:04:12Z",
+ "sha256": {
+  "bootloops/REGISTER.md": "0b35e47422c3be4b5fd45953bf4b3de3c295869378191df0b2d8a9c752424632",
+  "validation/l96.py": "8abdf5a8442da22026c62e424d7dbb7cf44e595d5d98f6416d6a0f0c98230d32",
+  "validation/numerical_check.py": "a3cbdb6d0fe959e8588700d644653d1ab25f948f9d18b17e64878d6e140772a7",
+  "validation/recount.py": "ed4ae7262aaa851793cb5e78bdabe230352a1d5384298ba3eaa1c59355078d9f",
+  "validation/symbolic_check.py": "a5a9287b337ef7a5f9d0e147ce2b8b0531e0e46248147ee01689a18214ae21f3",
+  "Lorenz96/Basic.lean": "1bc3fd8509ab77239540488cacf0b6631849836b0c48cdc7f705ee449e827013",
+  "Lorenz96/Climate.lean": "6a5ae3abe334ecc901a6c4d7bce9efb18c581eaa5ea527008e190ec08593dd09",
+  "Lorenz96/Sharp.lean": "6e68b954ce0ab1c88ab6cab694c0ca732c80e872c76abba8e11299f6a7a412c5",
+  "Lorenz96/Spectral.lean": "b5166946909915277827f0c810894212b83849cbd66619b5868af84d244949fc",
+  "Lorenz96/Stability.lean": "1c7e62a552ada249c00c5eebb7447bbe1d6e5080df538c540d0318689351d434",
+  "Audit.lean": "40afc7c9528f87c14544aaf2d827d86a7e1d93124831a6b557e84fbf424ef9bd"
+ },
+ "combined": "cf95f23b67d6eb64d6ffe417171d5b4e9cf0a1734feeedb7f6150c1b1c5caa31"
+}

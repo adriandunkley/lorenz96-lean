@@ -1,0 +1,20 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper."
+title: "lorenz96-lean: Lean 4 proofs and validation for Lorenz-96 mean-state bounds"
+authors:
+  - family-names: Dunkley
+    given-names: Adrian
+    orcid: "https://orcid.org/0009-0007-6108-8068"
+    affiliation: "Climate Studies Group Mona, Department of Physics, The University of the West Indies, Mona"
+    email: adrian.dunkley@mymona.uwi.edu
+version: 1.1.0
+date-released: 2026-12-09
+license: Apache-2.0
+repository-code: "https://github.com/adriandunkley/lorenz96-lean"
+preferred-citation:
+  type: article
+  title: "Bounds on the time-averaged Lorenz-96 state and their formalization in Lean 4"
+  authors:
+    - family-names: Dunkley
+      given-names: Adrian
+  year: 2026

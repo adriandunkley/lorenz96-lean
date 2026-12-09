@@ -1,0 +1,670 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[margin=2.6cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+\usepackage{xcolor}
+
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\Lean}[1]{\texttt{#1}}
+\newcommand{\avg}[1]{\langle #1\rangle_T}
+\newcommand{\Fp}{F_{\mathrm c}^{+}}
+\newcommand{\Fm}{F_{\mathrm c}^{-}}
+\newcommand{\lp}{\lambda_{+}}
+\newcommand{\lm}{\lambda_{-}}
+\input{numbers}
+\emergencystretch=3em
+
+\title{Bounds on the time-averaged Lorenz-96 state\\
+and their formalization in Lean~4}
+\author{Adrian Dunkley\thanks{Climate Studies Group Mona, Department of Physics,
+The University of the West Indies, Mona, Kingston 7, Jamaica.
+Email: \texttt{adrian.dunkley@mymona.uwi.edu}. ORCID: 0009-0007-6108-8068.}}
+\date{9 December 2026 (version 5)}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Lorenz and Emanuel showed that for positive forcing $F$, the long-time mean of the Lorenz-96
+state over space and time lies in $[0,F]$. We obtain a stronger bound by combining the mean and
+energy budgets with a pair of sum-of-squares identities. For every ring with $N\ge1$ sites and
+every solution, each limit point $M$ of the space--time mean satisfies
+$\min(F,\tfrac89)\le M\le F$ for $F\ge0$ and $F\le M\le\max(F,-\tfrac12)$ for $F\le0$.
+The corresponding finite-time polynomial inequalities have explicit $O(1/T)$ boundary
+terms. An equilibrium attains the upper bound for every $F\le-\tfrac12$ on an even ring.
+The exact linear stability thresholds of each ring sharpen the mean bounds, and no finite
+ring has positive threshold $\tfrac89$. The same identities give an explicit exponential
+rate of convergence to the uniform state $x_k=F$ for $-\tfrac12<F<\tfrac89$. We formalize
+well-posedness, the ring-independent mean bounds, their finite-time estimates and the
+uniform-state stability estimate in Lean~4 with Mathlib (\LeanTheorems{} theorems,
+no \texttt{sorry}). The numerical study found no violations of the finite-time inequalities
+within the specified tolerances across \Nruns{} runs.
+\end{abstract}
+
+\noindent\textbf{MSC 2020:} 34D23, 37N10, 86A10, 68V20.\quad
+\textbf{Keywords:} Lorenz-96 model, time averages, global stability, marginal stability,
+formal proof, Lean~4.
+
+\section{Introduction}
+
+Lorenz introduced the system
+\begin{equation}\label{eq:l96}
+\dot x_k=(x_{k+1}-x_{k-2})\,x_{k-1}-x_k+F,\qquad k\in\mathbb Z/N\mathbb Z,
+\end{equation}
+in a 1995 seminar as a model of one atmospheric variable on a latitude circle \cite{Lorenz96}.
+The quadratic term redistributes energy among sites. The linear term dissipates energy and
+the constant $F$ supplies forcing. For $F=8$ and $N=40$, small errors along chaotic trajectories
+double in about two days under Lorenz and Emanuel's time scaling \cite{LE98}. Its low
+computational cost and spatially extended chaos make it a test problem for data assimilation
+\cite{LE98,KE22} and learned parametrizations \cite{Rasp20}. Throughout, $N$ is a positive integer.
+
+The energy $\tfrac12\sum_k x_k^2$ obeys a closed budget that bounds every solution
+\cite{LE98,vKS18}. Averaging the budget gives $\overline{x^2}=F\,\overline{x}$. For $F\ge0$,
+the mean $\overline{x}$ over sites and time then lies in $[0,F]$ and the standard deviation
+is at most $F/2$ \cite{LE98}. Linear instability of $x_k=F$ to a mode of wavenumber $\kappa$
+occurs when $(\cos\kappa-\cos2\kappa)F>1$ \cite{LE98}. The symbol ranges over
+$[-2,\tfrac98]$ for continuous $\kappa$, which gives the common open stability interval
+$-\tfrac12<F<\tfrac89$ for all rings \cite{KE22,vKS18,vKS19}.
+
+Van Kekem and Sterk analysed Hopf and pitchfork bifurcations at the ring-specific thresholds
+\cite{vKS18,vKS19}. Kerin and Engler proved global convergence to the uniform state for
+sufficiently small forcing \cite[Prop.~3]{KE22}. For positive forcing, Karimi and Paul
+report convergence for $F<\tfrac89$ \cite{KP10}, referring to the linear analysis of Lorenz
+and Emanuel \cite{LE98}. We give a global energy estimate with an explicit decay rate.
+
+Published estimates of the mean at large positive forcing are empirical. Gallavotti and
+Lucarini report that $\tfrac12\overline{x^2}$ grows like $0.59\,F^{4/3}$ for $F\ge8$ on a ring
+of 32 sites \cite{GL14}, which by the energy budget means
+$\overline{x}\approx1.18\,F^{1/3}$. We found no result that says where, between $0$ and $F$,
+the mean of a solution must lie.
+
+Below, $m_T$ denotes the average of $x_k(t)$ over all sites and over $0\le t\le T$.
+
+\begin{itemize}
+\item \textbf{Mean-state bound} (Theorem~\ref{thm:limit}). For $F\ge0$
+every limit point $M$ of $m_T$ satisfies $\min(F,\tfrac89)\le M\le F$. For $F\le0$ it
+satisfies $F\le M\le\max(F,-\tfrac12)$.
+\item \textbf{Finite-time form} (Theorem~\ref{thm:finite}). For every $T>0$ the same
+polynomial inequalities for the mean hold for $m_T$ with explicit endpoint terms after
+normalization by $NT$.
+\item \textbf{Global stability} (Theorem~\ref{thm:stab}). For $0\le F<\tfrac89$ every solution
+obeys $\|x(t)-F\|\le e^{-(1-9F/8)t}\|x(0)-F\|$, and for $-\tfrac12<F\le0$ the rate is $1+2F$.
+\item \textbf{Sharpness} (Proposition~\ref{prop:two} and Section~\ref{sec:exact}). For
+$F\le-\tfrac12$ and even $N$ there is a steady state with mean exactly $-\tfrac12$. On a ring
+of $N$ sites the constants become the thresholds $\Fp(N)$ and $\Fm(N)$ of that ring, and
+$\Fp(N)>\tfrac89$ for every $N$ by Niven's theorem.
+\end{itemize}
+
+If $M$ differs from $F$, the exact-ring bound puts $M$ at or beyond the linear stability
+threshold for forcing of the same sign. This gives a one-sided constraint of the kind
+suggested by Malkus's marginal-stability hypothesis for turbulent shear flow \cite{Malkus56}.
+It is most informative near onset. At $F=8$ and $N=40$, the observed mean is about $2.3$,
+close to the empirical estimate of $2.36$ \cite{GL14} and well above the positive threshold.
+
+The sum-of-squares identities bound the transfer term in the mean budget by the energy of
+departures from a uniform state. For positive forcing the proof uses the auxiliary function
+$V=\sum_kx_k-\tfrac{9}{16}\sum_kx_k^2$ \cite{Goluskin18,FAW22}. An
+exploratory run, made to test the inequality, returned a mean of $-0.5000$ on the rings of
+four, eight and twelve sites at forcing $-0.8$ and $-1.5$, which we had not predicted and which
+led to Proposition~\ref{prop:two}. We found no bound of this kind for the Lorenz-96 model in
+the literature; the auxiliary-function computations we located treat the three-variable Lorenz
+system \cite{Goluskin18}.
+
+\section{The model and its two budgets}\label{sec:model}
+
+All sums run over the $N$ sites and indices are read modulo $N$. For a state $x\in\mathbb R^N$
+put
+\[
+S=\sum_kx_k,\qquad C_0=\sum_kx_k^2,\qquad C_1=\sum_kx_kx_{k+1},\qquad C_2=\sum_kx_kx_{k+2}.
+\]
+Cyclic shifts of the summation index give two identities for the advection term
+$a_k=(x_{k+1}-x_{k-2})x_{k-1}$.
+
+\begin{lemma}\label{lem:adv}
+$\sum_ka_k=C_2-C_1$ and $\sum_kx_ka_k=0$.
+\end{lemma}
+
+\begin{proof}
+$\sum_kx_{k+1}x_{k-1}=C_2$ and $\sum_kx_{k-2}x_{k-1}=C_1$ after shifting the index, which gives
+the first identity. For the second, $\sum_kx_kx_{k+1}x_{k-1}$ and $\sum_kx_kx_{k-2}x_{k-1}$
+are the same sum: replace $k$ by $k+1$ in the latter.
+\end{proof}
+
+Summing \eqref{eq:l96} over $k$, and summing $x_k$ times \eqref{eq:l96} over $k$, we get the
+budget of the mean and the budget of the energy:
+\begin{equation}\label{eq:budgets}
+\dot S=-(C_1-C_2)-S+NF,\qquad \dot C_0=2\,(-C_0+FS).
+\end{equation}
+The signed term $C_1-C_2$ enters the mean budget with a minus sign. It does
+not change when a constant is subtracted from every $x_k$ (the constant contributes
+$Nc^2-Nc^2$ and $2cS-2cS$), so it depends only on the departures.
+
+\begin{proposition}[well-posedness]\label{prop:wp}
+For every $N$, every $F$ and every initial state in $\mathbb R^N$, equation \eqref{eq:l96} has
+exactly one solution on $[0,\infty)$.
+\end{proposition}
+
+\begin{proof}
+The right side of \eqref{eq:l96} is a polynomial, hence locally Lipschitz, and the
+Picard--Lindel\"of theorem gives a unique solution for a short time. By \eqref{eq:budgets} and
+$2Fx_k\le x_k^2+F^2$ we have $\dot C_0\le-C_0+NF^2$, so $C_0$ cannot exceed
+$\max(C_0(0),NF^2)$ while the solution exists, and a solution that stays bounded can be
+continued for all time.
+\end{proof}
+
+Kerin and Engler prove existence for a wider class of models \cite[Prop.~2]{KE22}.
+Section~\ref{sec:formal} describes the formal proof, which replaces the continuation step by a
+cut-off of the vector field.
+
+\section{The spectral bound}\label{sec:spectral}
+
+\begin{proposition}\label{prop:spec}
+For every $y\in\mathbb R^N$,
+\begin{align}
+\tfrac98C_0-(C_1-C_2)&=\tfrac12\sum_k\bigl(y_k-\tfrac12y_{k+1}+y_{k+2}\bigr)^2,\label{eq:up}\\
+2C_0+(C_1-C_2)&=\sum_k\Bigl[\tfrac34\bigl(y_k+\tfrac13y_{k+1}-\tfrac23y_{k+2}\bigr)^2
++\tfrac5{12}\bigl(y_{k+1}+y_{k+2}\bigr)^2\Bigr],\label{eq:lo}
+\end{align}
+where $C_0,C_1,C_2$ are evaluated at $y$. Hence $-2C_0\le C_1-C_2\le\tfrac98C_0$.
+\end{proposition}
+
+\begin{proof}
+Expand the squares and shift indices. In \eqref{eq:up} the squares contribute
+$(1+\tfrac14+1)C_0$, the products of neighbours contribute $-\tfrac12C_1-\tfrac12C_1$, and the
+product of the outer terms contributes $2C_2$; half of the total is
+$\tfrac98C_0-C_1+C_2$. Identity \eqref{eq:lo} is checked the same way.
+\end{proof}
+
+The constants are the extreme values of the function $\cos\theta-\cos2\theta$, which is the
+real part of the Fourier symbol of the linearized advection. Indeed
+$\cos\theta-\cos2\theta=\tfrac98-2(\cos\theta-\tfrac14)^2$, with maximum $\tfrac98$ at
+$\cos\theta=\tfrac14$ and minimum $-2$ at $\theta=\pi$.
+
+\subsection{Exact constants on a ring of \texorpdfstring{$N$}{N} sites}\label{sec:exact}
+
+On a ring only the wavenumbers $\theta_m=2\pi m/N$ occur. Let $P$ be the shift
+$(Py)_k=y_{k+1}$, so that $C_1=y\cdot Py$, $C_2=y\cdot P^2y$ and $C_1-C_2=y\cdot Ay$ with the
+symmetric matrix $A=\tfrac12(P+P^{\mathsf T})-\tfrac12\bigl(P^2+(P^{\mathsf T})^2\bigr)$. The
+vectors $e_m$ with components $N^{-1/2}e^{i\theta_mk}$, $m=0,\dots,N-1$, are orthonormal and
+satisfy $Pe_m=e^{i\theta_m}e_m$ and $P^{\mathsf T}e_m=e^{-i\theta_m}e_m$, hence
+$Ae_m=(\cos\theta_m-\cos2\theta_m)\,e_m$. These numbers are therefore all the eigenvalues of
+$A$, and the quadratic form of a real symmetric matrix lies between its smallest and its
+largest eigenvalue times $|y|^2$, with equality on the real eigenvectors, here the real and
+imaginary parts of $e_m$. With
+\[
+\lp(N)=\max_{m}\,(\cos\theta_m-\cos2\theta_m),\qquad
+\lm(N)=\min_{m}\,(\cos\theta_m-\cos2\theta_m),
+\]
+Proposition~\ref{prop:spec} sharpens to $\lm(N)\,C_0\le C_1-C_2\le\lp(N)\,C_0$, and both bounds
+are attained. Define $\Fp(N)=1/\lp(N)$ when $\lp(N)>0$ and $+\infty$ otherwise. Define
+$\Fm(N)=1/\lm(N)$ when $\lm(N)<0$ and $-\infty$ otherwise. These are the exact linear
+stability limits of the uniform state on that ring \cite{LE98,vKS18}. For $N\le3$, $\lp(N)=0$.
+For $N=1$ or $3$, advection vanishes and $\lm(N)=0$, so the uniform state is stable at every
+forcing. For $N=2$, $\lm(N)=-2$. Table~\ref{tab:thr} lists thresholds for selected rings.
+
+\begin{table}[t]
+\centering
+\caption{Exact thresholds of the uniform state. $\Fp(N)$ exceeds $\tfrac89=0.8889$ for every
+$N$; $\Fm(N)=-\tfrac12$ exactly when $N$ is even.}\label{tab:thr}
+\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{lrrrrrrrrr}
+\toprule
+$N$ & 4 & 5 & 6 & 7 & 8 & 12 & 20 & 36 & 40\\
+\midrule
+\ThresholdRows
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proposition}\label{prop:niven}
+$\lp(N)<\tfrac98$ for every $N$, so $\Fp(N)>\tfrac89$: the classical value $\tfrac89$ is the
+infimum of the thresholds over all rings and is attained on none.
+\end{proposition}
+
+\begin{proof}
+$\cos\theta-\cos2\theta=\tfrac98$ forces $\cos\theta=\tfrac14$. By Niven's theorem
+\cite{Niven56} the only rational values of the cosine at rational multiples of $\pi$ are
+$0,\pm\tfrac12,\pm1$. Since $\theta_m/\pi$ is rational, $\cos\theta_m\ne\tfrac14$.
+As $N$ increases, the distance from $\arccos(\tfrac14)$ to the nearest ring wavenumber is
+at most $\pi/N$. Continuity of the symbol gives $\lp(N)\to\tfrac98$ and thus
+$\Fp(N)\to\tfrac89$.
+\end{proof}
+
+For $N=40$ the maximum is at $m=8$, where $\theta=72^\circ$ and
+$\cos72^\circ-\cos144^\circ=\sqrt5/2$, so $\Fp(40)=2/\sqrt5=0.8944$. This is the value $0.894$
+computed by Lorenz and Emanuel \cite{LE98}. Other multiples of five also admit the
+$72^\circ$ mode, but a different mode can give a larger eigenvalue. For example, at $N=100$
+the symbol at $m=21$ is approximately $1.1250$, above $\sqrt5/2$.
+
+\section{Global stability of the uniform state}\label{sec:stab}
+
+\begin{theorem}\label{thm:stab}
+Let $x$ be a solution of \eqref{eq:l96} on $[0,\infty)$ and $D(t)=\sum_k(x_k(t)-F)^2$. Then for
+all $t\ge0$
+\[
+D(t)\le e^{-2\mu t}D(0),\qquad
+\mu=\begin{cases}1-\tfrac98F,&F\ge0,\\[2pt]1+2F,&F\le0.\end{cases}
+\]
+For $-\tfrac12<F<\tfrac89$ the rate $\mu$ is positive: every solution converges to the uniform
+state, and the uniform state is the only equilibrium.
+\end{theorem}
+
+\begin{proof}
+Put $y_k=x_k-F$. Then $a_k(x)=a_k(y)+F(y_{k+1}-y_{k-2})$, so
+$\dot y_k=a_k(y)+F(y_{k+1}-y_{k-2})-y_k$. Multiply by $y_k$ and sum. The cubic term vanishes
+by Lemma~\ref{lem:adv}, and the remaining terms give
+\begin{equation}\label{eq:dev}
+\tfrac12\dot D=F\,(C_1-C_2)-C_0\qquad\text{evaluated at }y.
+\end{equation}
+For $F\ge0$ Proposition~\ref{prop:spec} gives $\tfrac12\dot D\le(\tfrac98F-1)D$; for $F\le0$
+it gives $\tfrac12\dot D\le(-2F-1)D$. In both cases $\dot D\le-2\mu D$, so $e^{2\mu t}D(t)$ is
+non-increasing. At an equilibrium the left side of \eqref{eq:dev} is zero, which forces $D=0$
+when $\mu>0$.
+\end{proof}
+
+\begin{remark}
+The inequality holds for every $F$, including values where $\mu<0$; there it bounds the growth.
+With the constants of Section~\ref{sec:exact} the rate becomes $1-\lp(N)F$ or $1-\lm(N)F$,
+which is the linear decay rate of the least stable Fourier mode. Linear and nonlinear
+thresholds for linear stability and global exponential convergence therefore coincide on every
+ring. The linearization is a normal circulant matrix, and the nonlinear term conserves energy. The
+energy argument is the one Kerin and Engler use for small forcing in a wider class of models
+\cite[Prop.~3]{KE22}; the statement above covers the whole interval and gives the rate. For
+$0\le F<\tfrac89$ it is the statement quoted in \cite{KP10}.
+\end{remark}
+
+\begin{proposition}[energy bound]\label{prop:abs}
+Every solution satisfies $C_0(t)-NF^2\le e^{-t}\bigl(C_0(0)-NF^2\bigr)$ for $t\ge0$.
+\end{proposition}
+
+\begin{proof}
+From \eqref{eq:budgets} and $2Fx_k\le x_k^2+F^2$ we get
+$\dot C_0=-2C_0+2FS\le-C_0+NF^2$.
+\end{proof}
+
+\section{The bound on the mean state}\label{sec:mean}
+
+For $T>0$ let
+\[
+m_T=\frac1{NT}\int_0^TS(t)\,dt,\qquad
+\Delta S=S(T)-S(0),\qquad \Delta C_0=C_0(T)-C_0(0).
+\]
+
+\begin{theorem}[finite time]\label{thm:finite}
+For every solution on $[0,\infty)$ and every $T>0$,
+\begin{align}
+\Delta C_0&\le 2NT\,m_T\,(F-m_T),\label{eq:E}\\
+NT\,(F-m_T)\bigl(1-\tfrac98m_T\bigr)&\le\Delta S-\tfrac9{16}\Delta C_0,\label{eq:U}\\
+\Delta S+\Delta C_0&\le NT\,(F-m_T)\bigl(1+2m_T\bigr).\label{eq:L}
+\end{align}
+With $R=\max\bigl(C_0(0),NF^2\bigr)$ the right side of \eqref{eq:U} is at most
+$N+\tfrac{25}{16}R$, the left side of \eqref{eq:L} is at least $-(N+2R)$, and the left side of
+\eqref{eq:E} is at least $-R$.
+\end{theorem}
+
+\begin{proof}
+Fix a constant $c$. Since $\sum_k(x_k-c)^2\ge0$,
+\begin{equation}\label{eq:cs}
+C_0\ge2cS-Nc^2 .
+\end{equation}
+Since $C_1-C_2$ does not see a constant shift, Proposition~\ref{prop:spec} applied to
+$y_k=x_k-c$ gives
+\begin{equation}\label{eq:shift}
+-2\,(C_0-2cS+Nc^2)\le C_1-C_2\le\tfrac98\,(C_0-2cS+Nc^2).
+\end{equation}
+
+\emph{Inequality \eqref{eq:U}.} Let $V=S-\tfrac9{16}C_0$. By \eqref{eq:budgets} and the upper
+bound in \eqref{eq:shift},
+\[
+\dot V=-(C_1-C_2)-S+NF+\tfrac98C_0-\tfrac98FS
+\;\ge\;NF-\tfrac98Nc^2+\bigl(\tfrac94c-1-\tfrac98F\bigr)S .
+\]
+The coefficient $\tfrac9{16}$ cancels $C_0$. Integrate
+from $0$ to $T$ and then take $c=m_T$, so that $\int_0^TS=NTc$:
+\[
+\Delta S-\tfrac9{16}\Delta C_0\ge NT\bigl(F-\tfrac98c^2+\tfrac94c^2-c-\tfrac98Fc\bigr)
+=NT\,(F-c)\bigl(1-\tfrac98c\bigr).
+\]
+
+\emph{Inequality \eqref{eq:L}.} Let $W=S+C_0$. The lower bound in \eqref{eq:shift} gives
+$\dot W\le NF+2Nc^2+(2F-4c-1)S$, and integrating with $c=m_T$ gives
+$NT\,(F-c)(1+2c)$ on the right.
+
+\emph{Inequality \eqref{eq:E}.} By \eqref{eq:budgets} and \eqref{eq:cs},
+$\dot C_0\le2Nc^2+(2F-4c)S$; integrate with $c=m_T$.
+
+\emph{Constants.} Proposition~\ref{prop:abs} gives $0\le C_0(t)\le R$, and \eqref{eq:cs} with
+$c=\pm1$ gives $|S|\le(N+C_0)/2$. Hence $|\Delta S|\le N+R$ and $|\Delta C_0|\le R$.
+\end{proof}
+
+Dividing by $NT$ and letting $T\to\infty$ removes the boundary terms.
+
+\begin{theorem}[limit points]\label{thm:limit}
+Let $x$ be a solution on $[0,\infty)$, let $T_n\to\infty$ and suppose $m_{T_n}\to M$. Then
+\[
+M\,(F-M)\ge0,\qquad (F-M)\bigl(1-\tfrac98M\bigr)\le0,\qquad (F-M)\bigl(1+2M\bigr)\ge0 .
+\]
+Consequently
+\[
+\min\bigl(F,\tfrac89\bigr)\le M\le F\quad(F\ge0),\qquad
+F\le M\le\max\bigl(F,-\tfrac12\bigr)\quad(F\le0).
+\]
+\end{theorem}
+
+\begin{proof}
+The three inequalities are the limits of \eqref{eq:E}, \eqref{eq:U} and \eqref{eq:L} divided
+by $NT_n$. Let $F\ge0$. The first gives $0\le M\le F$. If $M<F$ the second gives
+$1-\tfrac98M\le0$, that is $M\ge\tfrac89$. The case $F\le0$ is the same with the third
+inequality.
+\end{proof}
+
+By $|S|\le(N+C_0)/2$ and Proposition~\ref{prop:abs}, $|m_T|\le(N+R)/(2N)$ for every $T>0$, so
+every sequence of times tending to infinity has a subsequence along which $m_T$ converges.
+In particular, $\liminf_{T\to\infty}m_T\ge\min(F,\tfrac89)$ for $F\ge0$. The mean exists
+for a steady state or a periodic orbit, so the bound applies directly in those cases. In
+particular every equilibrium other than the uniform state has site mean at least $\tfrac89$
+when $F>0$ and at most $-\tfrac12$ when $F<0$.
+
+\begin{remark}[exact rings]
+Use the spectral bounds of Section~\ref{sec:exact}, with auxiliary functions
+$S-\tfrac12\lp(N)C_0$ and $S-\tfrac12\lm(N)C_0$ for the two inequalities. The limiting
+products become $(F-M)(1-\lp(N)M)\le0$ and $(F-M)(1-\lm(N)M)\ge0$. Combined with
+$M(F-M)\ge0$, they give $\min(F,\Fp(N))\le M\le F$ for $F\ge0$ and
+$F\le M\le\max(F,\Fm(N))$ for $F\le0$.
+\end{remark}
+
+\begin{remark}[what the two budgets say in the limit]\label{rem:var}
+Along the subsequence in Theorem~\ref{thm:limit}, let
+$w=\lim_{n\to\infty}\frac1{NT_n}\int_0^{T_n}\sum_k(x_k-M)^2\,dt$ be the variance per site
+about $M$. The energy budget gives $w=M(F-M)$, and the mean budget gives
+$F-M=\lim_{n\to\infty}\frac1{NT_n}\int_0^{T_n}(C_1-C_2)\,dt$. By the spectral bound,
+this last limit is at most $\tfrac98w$. The variance satisfies
+$\tfrac89(F-M)\le w=M(F-M)\le\tfrac14F^2$, and for $\tfrac89\le F\le\tfrac{16}9$ the bound on
+$M$ improves the classical estimate $w\le\tfrac14F^2$ to $w\le\tfrac89\bigl(F-\tfrac89\bigr)$.
+\end{remark}
+
+\subsection{Attainment and near-threshold behaviour}
+
+\begin{proposition}\label{prop:two}
+Let $N$ be even and $F\le-\tfrac12$. Put $a=\tfrac12\bigl(-1+\sqrt{-1-2F}\bigr)$ and
+$b=-1-a$. The state with $x_k=a$ at even sites and $x_k=b$ at odd sites is an equilibrium of
+\eqref{eq:l96}, and its mean is exactly $-\tfrac12$.
+\end{proposition}
+
+\begin{proof}
+At an even site the right side of \eqref{eq:l96} is $(b-a)b-a+F$ and at an odd site it is
+$(a-b)a-b+F$. With $b=-1-a$ both equal $2a^2+2a+1+F$, which vanishes for the stated $a$.
+\end{proof}
+
+Van Kekem and Sterk give these equilibria in their analysis of the pitchfork at
+$F=-\tfrac12$ \cite[Eq.~(13)]{vKS19}. Their forcing-independent mean attains the upper
+bound $M\le\max(F,-\tfrac12)$. The departures from the mean have wavenumber $\theta=\pi$,
+the minimizer in Proposition~\ref{prop:spec}.
+
+For $F>\tfrac89$, the bound $M\ge\tfrac89$ is strict on each fixed ring because
+$\Fp(N)>\tfrac89$. For comparison near onset, consider a single nonzero rotating Fourier mode
+of wavenumber $\theta$ on top of a time-independent mean. The two budgets in
+Remark~\ref{rem:var} give $F-M=(\cos\theta-\cos2\theta)\,M(F-M)$. The mode has positive
+variance, so $F-M\ne0$ and $M=1/(\cos\theta-\cos2\theta)$. Just above Hopf onset, a travelling
+wave dominated by the critical mode can therefore have a mean close to $\Fp(N)$.
+
+\section{Formalization in Lean 4}\label{sec:formal}
+
+The development uses Lean~4 \cite{Lean4} (version 4.37.0-rc2) with Mathlib \cite{Mathlib} at
+the matching tag. The seven proof modules contain \LeanTheorems{} theorems and \LeanDefs{}
+definitions. The development totals \LeanLines{} lines including the imports and audit files.
+
+\begin{itemize}
+\item \Lean{Basic}: the model on a finite type of sites with an arbitrary permutation $\sigma$
+as the map ``next site to the east''. Only bijectivity of $\sigma$ is used, so every theorem
+holds on a disjoint union of rings. Lemma~\ref{lem:adv} is \Lean{sum\_adv} and
+\Lean{sum\_mul\_adv}.
+\item \Lean{Spectral}: identities \eqref{eq:up} and \eqref{eq:lo} (\Lean{upper\_identity},
+\Lean{lower\_identity}), their shifted forms, and Proposition~\ref{prop:niven} in the form
+$\cos(r\pi)-\cos(2r\pi)<\tfrac98$ for rational $r$ (\Lean{symbol\_lt\_of\_rat}), using Niven's
+theorem from Mathlib.
+\item \Lean{Stability}: Theorem~\ref{thm:stab} (\Lean{stable\_of\_nonneg},
+\Lean{stable\_of\_nonpos}, \Lean{tendsto\_uniform} and \Lean{equilibrium\_unique}) and
+Proposition~\ref{prop:abs} (\Lean{absorbing}).
+\item \Lean{Climate}: the budgets over $[0,T]$ (\Lean{mean\_budget}, \Lean{energy\_budget}),
+Theorem~\ref{thm:finite} (\Lean{energy\_finite}, \Lean{upper\_finite}, \Lean{lower\_finite}
+and the three \Lean{\_explicit} versions) and Theorem~\ref{thm:limit} (\Lean{mean\_limit},
+\Lean{mean\_bounds\_of\_nonneg}, \Lean{mean\_bounds\_of\_nonpos}).
+\item \Lean{Sharp}: Proposition~\ref{prop:two} (\Lean{exists\_mean\_neg\_half\_ring}) and the
+identification of the abstract model on $\mathbb Z/N\mathbb Z$ with \eqref{eq:l96}
+(\Lean{isSolution\_ring\_iff}).
+\item \Lean{Existence}: Proposition~\ref{prop:wp}. The field is multiplied by a smooth cut-off
+in the energy, which makes it globally Lipschitz; the Picard--Lindel\"of theorem then gives
+local solutions on a time interval that does not depend on the initial state, and Mathlib's
+uniform-time lemma extends them to all time. A barrier argument on the level set $C_0=c$,
+where $\dot C_0<0$ once $c>NF^2$, keeps the curve in the region where the cut-off is inactive
+(\Lean{exists\_solution}). Uniqueness is \Lean{IsSolution.eqOn}, and the solutions form a
+semiflow (\Lean{flow}, \Lean{flow\_add}).
+\item \Lean{Main}: the bound $|m_T|\le(N+R)/(2N)$ and the existence of limit points
+(\Lean{abs\_meanT\_le}, \Lean{exists\_limit\_point}), followed by Theorems~\ref{thm:limit}
+and~\ref{thm:stab} for the trajectory through an arbitrary initial state, with no hypothesis
+about solutions (\Lean{flow\_mean\_bounds\_of\_nonneg}, \Lean{flow\_mean\_bounds\_of\_nonpos},
+\Lean{flow\_tendsto\_uniform}).
+\end{itemize}
+
+A solution is a function $x:\mathbb R\to(\iota\to\mathbb R)$ whose components satisfy
+\eqref{eq:l96} on $[0,\infty)$ with one-sided derivatives at $t=0$. The theorem \Lean{wellposed}
+gives exactly one such trajectory on $[0,\infty)$ for each initial state. The permutation
+formulation lets Lean cancel $\sigma^{-1}(\sigma k)$ directly, avoiding modular index arithmetic.
+
+The files \Lean{Audit.lean} and \Lean{AuditExistence.lean} ask the kernel for the axioms
+behind each of the \AuditCount{} public theorems and fail the build unless they are among
+\Lean{propext}, \Lean{Classical.choice} and \Lean{Quot.sound}; all \AuditCount{} depend on
+exactly these three, and there is no \Lean{sorry}, no added axiom and no
+\Lean{native\_decide}. The development records a \Lean{leanchecker} kernel replay of each of
+the seven modules. Two negative controls exercise the verification setup. Replacing the
+constant $\tfrac98$ in the upper bound by $1$ breaks the proof, and the axiom audit rejects
+a theorem proved with \Lean{sorry}.
+
+\paragraph{What is not formalized.}
+\begin{itemize}
+\item The exact constants $\lp(N)$, $\lm(N)$ of Section~\ref{sec:exact}, their consequences
+for the mean and convergence at the exact thresholds. The analysis diagonalizes a circulant
+matrix. Section~\ref{sec:num} checks the constants and exact-ring mean inequalities numerically.
+\item The discussion of rotating waves after Proposition~\ref{prop:two}, which is a heuristic.
+\item Remark~\ref{rem:var}, apart from the arithmetic step \Lean{variance\_bound}.
+\end{itemize}
+
+\section{Numerical validation}\label{sec:num}
+
+The claims, tolerances and controls were written to a register and hashed, together with the
+code and the Lean sources, before any confirmatory run, and no amendment to the register was
+needed afterwards. The existence proof and the statements for the semiflow were added to the
+Lean development after the runs; the five Lean files hashed at the freeze are unchanged. One
+exploratory script had been run earlier, on six rings and fourteen
+values of $F$, to test the inequality once it had been derived; it is kept in the repository.
+
+SciPy's DOP853 solver advanced the trajectories and the time integrals of $S$, $C_0$ and
+$C_1-C_2$ together at relative tolerance $10^{-10}$. The main grid has
+$N\in\{4,5,6,7,8,12,20,36,40\}$, sixteen values of $F$ from $-8$ to $16$, two random starts
+each and $T=400$, which makes \Nruns{} runs, and every inequality was tested at all 400 output
+times of each run.
+
+\begin{table}[t]
+\centering
+\caption{Registered numerical claims and controls. Excesses are divided by $NT$; a negative or
+zero excess means the inequality held with room to spare.}\label{tab:num}
+\begin{tabular}{llp{7.6cm}}
+\toprule
+Id & Result & Measured\\
+\midrule
+N1 & pass & identities \eqref{eq:up}, \eqref{eq:lo} in exact rational arithmetic, 2{,}000
+vectors, 0 failures\\
+N2 & pass & circulant eigenvalues against $\lp(N),\lm(N)$ for $N\le64$: largest difference
+\NtwoDiff; no ring attains $\tfrac98$\\
+N3 & pass & decay of Theorem~\ref{thm:stab}, \NthreeRuns{} runs, no excess\\
+N4 & pass & absorbing bound, no excess\\
+N5 & pass & budget residuals: mean \BudMean, energy \BudEn\\
+N6 & pass & largest excess in \eqref{eq:E}, \eqref{eq:U}, \eqref{eq:L}: \ExE, \ExU, \ExL\\
+N7 & pass & exact-ring bound: \NsevenViol{} violations with the protocol allowance $5/T=0.0125$;
+smallest margin \NsevenMargin{} at $F=\Fp(N)=1$\\
+N8 & pass & two-valued equilibria: residual \NeightRes, error in the mean \NeightMean\\
+\midrule
+K1 & rejected & ``$M\ge\min(F,1)$'' violated in \KoneViol{} runs\\
+K2 & rejected & altered advection term: energy-budget residual \KtwoRes{} (the simulation diverged)\\
+K3 & rejected & coefficient $\tfrac13$ in \eqref{eq:up}: \KthreeFail{} of 2{,}000 fail\\
+K4 & rejected & a deliberately altered numerical macro fails the source check\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All eight checks met their protocol tolerances (Table~\ref{tab:num}). For $N=4,6,8,12$, the
+trial value $F=1$ equals $\Fp(N)$. At this threshold, the smallest observed margin in N7 was
+\NsevenMargin{} at $T=400$. It fell within the protocol allowance, and the runs satisfied
+the finite-time inequalities with the exact spectral constants. A separate implementation
+repeated twelve cases using fourth-order Runge--Kutta and trapezoidal quadrature. It found
+no violations, and its $m_T$ agreed with DOP853 to \RecountDiff{} in the nonchaotic cases.
+
+Figure~\ref{fig:mean} shows numerical estimates of the long-time mean against the forcing.
+For $N=40$ the mean follows
+$F$ up to $\Fp(40)=0.8944$ and then rises slowly: between onset and $F=2$ the forcing increases
+by $1.11$, while the mean increases by \PlateauForty{} in the registered run and by $0.18$ in
+the run used for the figure. The runs settled on different travelling waves. Coexisting
+stable waves are known in this range \cite{vKS18b,KE22}. In the chaotic regime the mean rises further
+but remains far below the upper bound $F$. For $F<0$ on the ring of eight sites the mean sits
+on $-\tfrac12$ for a range of forcing below the pitchfork and then moves below it, and on the
+ring of seven sites, where the lower threshold is $\Fm(7)=-0.6560$, the mean stays below that
+value.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_mean.pdf}
+\caption{Numerical estimates of the long-time mean against the forcing. Left: $N=40$, with the
+bounds $\min(F,\tfrac89)\le M\le F$. Centre: just above onset for three rings, with the exact
+thresholds $\Fp(N)$ as horizontal lines. Right: negative forcing on rings of eight and seven
+sites, with $-\tfrac12$ and $\Fm(7)$. Spin-up and averaging each lasted 500, 3,000 and 600
+model time units, respectively, from left to right.}\label{fig:mean}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/fig_finite.pdf}
+\caption{Inequality \eqref{eq:U} divided by $NT$ for one run below onset ($N=40$, $F=0.5$,
+start with mean below $F$): the left side $(F-m_T)(1-\tfrac98m_T)$, the measured boundary term
+on the right side, and the explicit bound $(N+\tfrac{25}{16}R)/(NT)$ of
+Theorem~\ref{thm:finite}. All three decay like $1/T$.}\label{fig:finite}
+\end{figure}
+
+\section{Emulator checks from a sampled trajectory}\label{sec:use}
+
+Given a trajectory sampled over $[0,T]$, the script \texttt{validation/emulator\_checks.py}
+computes four diagnostics using the trajectory and the forcing.
+
+\begin{enumerate}
+\item The energy-budget residual $\frac1{NT}\bigl|\int C_0-F\!\int S+\tfrac12\Delta C_0\bigr|$,
+which is zero for the model.
+\item The mean-budget residual
+$\frac1{NT}\bigl|\int(C_1-C_2)-NFT+\!\int S+\Delta S\bigr|$, also zero for the model.
+\item The margins in \eqref{eq:E}, \eqref{eq:U} and \eqref{eq:L}, which are non-negative for
+the model for every $T$.
+\item The observed $m_T$ and the limiting interval $[\min(F,\Fp(N)),F]$ for $F\ge0$ or
+$[F,\max(F,\Fm(N))]$ for $F\le0$.
+\end{enumerate}
+
+The first three diagnostics follow from identities and inequalities for continuous-time
+trajectories. When applied to samples, a discrepancy must be assessed against the error in
+the numerical integration and quadrature. A discrepancy beyond those errors indicates that
+the trajectory fails a necessary condition of \eqref{eq:l96}. The limiting interval gives
+context for the observed mean. As the runs in N7 illustrate, a finite-time mean may lie
+outside that interval. For $-\tfrac12<F<\tfrac89$, Theorem~\ref{thm:stab} also bounds the
+distance from the uniform state by its initial value times $e^{-\mu t}$.
+
+In the chaotic run included with the script ($N=40$, $F=8$, $T=200$), the model gives an
+energy-budget residual of about $6\times10^{-7}$ from numerical integration and quadrature.
+The run with five per cent less damping gives a residual of about $1.0$. In this regime
+the inequalities have wide margins. Near and below onset, the bounds on the mean and the
+decay rate provide additional checks.
+
+\section{Limits and open questions}
+
+At large positive forcing, $M\le F$ leaves a wide gap above the observed mean. The estimates
+here give no upper bound that grows more slowly than $F$. For $0\le F\le\tfrac89$ the
+universal lower bound is attained at the uniform equilibrium. For $F>\tfrac89$ the exact
+ring bounds make it strict, and its gap from the observed mean grows in the chaotic examples.
+
+The exact-ring constants are not formalized. Their proof is the diagonalization of a
+circulant matrix, and adding it would bring a finite Fourier transform into the development.
+
+The two-scale Lorenz-96 model has the same structure, in that the coupling between slow and
+fast variables cancels in the energy budget. Whether the mean of its slow variables obeys a
+bound of the same kind is the natural next question, and we have not worked it out.
+
+At a finite exact threshold $F=\Fp(N)$ or $F=\Fm(N)$, the exact-ring interval reduces to
+$\{F\}$, so the bounded mean $m_T$ converges to $F$. The energy budget gives
+\[
+\frac1T\int_0^T D(t)\,dt=NF(F-m_T)-\frac{\Delta C_0}{2T}\longrightarrow0.
+\]
+The exact-ring stability estimate makes $D$ non-increasing at the threshold, so $D(t)$
+converges to zero there as well. This argument gives no decay rate.
+
+\section*{AI assistance}
+
+Claude (Anthropic) searched the literature and proposed the problem, which the author
+selected. In author-directed sessions, Claude generated draft derivations, proofs, Lean
+code, numerical validation scripts and manuscript text. ChatGPT assisted with the review,
+technical corrections and copy-editing of this version.
+
+\section*{Code and data}
+
+The Lean sources, the audit, the validation scripts, the register with its hashes and the
+figures are at \url{https://github.com/adriandunkley/lorenz96-lean}. The repository provides
+Lean build instructions and a continuous integration workflow for the formal and numerical checks.
+
+\begin{thebibliography}{99}
+\bibitem{Lorenz96} E. N. Lorenz, Predictability: a problem partly solved, in \emph{Proc.
+Seminar on Predictability}, vol.~1, ECMWF, Reading, 1996, pp.~1--18.
+\bibitem{LE98} E. N. Lorenz and K. A. Emanuel, Optimal sites for supplementary weather
+observations: simulation with a small model, \emph{J. Atmos. Sci.} \textbf{55} (1998) 399--414.
+\bibitem{KE22} J. Kerin and H. Engler, On the Lorenz '96 model and some generalizations,
+\emph{Discrete Contin. Dyn. Syst. Ser. B} \textbf{27} (2022) 769--797.
+doi:10.3934/dcdsb.2021064. arXiv:2005.07767.
+\bibitem{Rasp20} S. Rasp, Coupled online learning as a way to tackle instabilities and biases
+in neural network parameterizations: general algorithms and Lorenz 96 case study (v1.0),
+\emph{Geosci. Model Dev.} \textbf{13} (2020) 2185--2196. doi:10.5194/gmd-13-2185-2020.
+\bibitem{vKS18} D. L. van Kekem and A. E. Sterk, Travelling waves and their bifurcations in the
+Lorenz-96 model, \emph{Physica D} \textbf{367} (2018) 38--60.
+doi:10.1016/j.physd.2017.11.008. arXiv:1704.05442.
+\bibitem{vKS19} D. L. van Kekem and A. E. Sterk, Symmetries in the Lorenz-96 model,
+\emph{Int. J. Bifurcation Chaos} \textbf{29} (2019) 1950008.
+doi:10.1142/S0218127419500081. arXiv:1712.05730.
+\bibitem{KP10} A. Karimi and M. R. Paul, Extensive chaos in the Lorenz-96 model, \emph{Chaos}
+\textbf{20} (2010) 043105. doi:10.1063/1.3496397. arXiv:0906.3496.
+\bibitem{GL14} G. Gallavotti and V. Lucarini, Equivalence of non-equilibrium ensembles and
+representation of friction in turbulent flows: the Lorenz 96 model, \emph{J. Stat. Phys.}
+\textbf{156} (2014) 1027--1065. doi:10.1007/s10955-014-1051-6. arXiv:1404.6638.
+\bibitem{Malkus56} W. V. R. Malkus, Outline of a theory of turbulent shear flow,
+\emph{J. Fluid Mech.} \textbf{1} (1956) 521--539. doi:10.1017/S0022112056000342.
+\bibitem{Goluskin18} D. Goluskin, Bounding averages rigorously using semidefinite programming:
+mean moments of the Lorenz system, \emph{J. Nonlinear Sci.} \textbf{28} (2018) 621--651.
+arXiv:1610.05335.
+\bibitem{FAW22} G. Fantuzzi, A. Arslan and A. Wynn, The background method: theory and
+computations, \emph{Phil. Trans. R. Soc. A} \textbf{380} (2022) 20210038.
+doi:10.1098/rsta.2021.0038. arXiv:2107.11206.
+\bibitem{Niven56} I. Niven, \emph{Irrational Numbers}, Carus Mathematical Monographs 11,
+Mathematical Association of America, 1956.
+\bibitem{Lean4} L. de Moura and S. Ullrich, The Lean 4 theorem prover and programming
+language, in \emph{Automated Deduction -- CADE 28}, Springer, 2021, pp.~625--635.
+\bibitem{Mathlib} The mathlib Community, The Lean mathematical library, in \emph{Proc. 9th ACM
+SIGPLAN Int. Conf. on Certified Programs and Proofs (CPP 2020)}, ACM, 2020, pp.~367--381.
+\bibitem{vKS18b} D. L. van Kekem and A. E. Sterk, Wave propagation in the Lorenz-96 model,
+\emph{Nonlinear Process. Geophys.} \textbf{25} (2018) 301--314. doi:10.5194/npg-25-301-2018.
+\end{thebibliography}
+
+\end{document}

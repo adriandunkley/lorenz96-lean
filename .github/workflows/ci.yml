@@ -1,0 +1,22 @@
+name: build
+on: [push, pull_request]
+jobs:
+  lean:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: leanprover/lean-action@v1
+        with:
+          build-args: "Lorenz96 Audit AuditExistence"
+  validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install numpy scipy sympy matplotlib
+      - run: python validation/symbolic_check.py
+      - run: python validation/numerical_check.py
+      - run: python validation/recount.py
+      - run: python paper/make_numbers.py --check
